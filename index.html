@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Capítulo 4: Sistemas SCM</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        /* --- ESTILOS BASE (Consistencia con Capítulos Previos) --- */
+        :root {
+            --primary: #8b5cf6; /* Violeta para SCM/Radiofrecuencia */
+            --secondary: #1e1b4b; /* Indigo oscuro */
+            --accent: #ef4444; /* Rojo Distorsión */
+            --success: #10b981; /* Verde Señal Limpia */
+            --noise: #94a3b8; /* Gris Ruido */
+            --bg: #f8fafc;
+            --text: #334155;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            line-height: 1.6;
+        }
+
+        /* --- HEADER --- */
+        header {
+            background: linear-gradient(135deg, var(--secondary) 0%, #4c1d95 100%);
+            color: white;
+            padding: 3rem 1rem;
+            text-align: center;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.2);
+        }
+        header h1 { margin: 0; font-size: 2.5rem; letter-spacing: -1px; }
+        
+        /* --- NAV --- */
+        nav {
+            background: white;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            display: flex;
+            justify-content: center;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+        }
+        nav a {
+            padding: 1rem 1.5rem;
+            text-decoration: none;
+            color: var(--secondary);
+            font-weight: 600;
+            border-bottom: 3px solid transparent;
+            transition: 0.3s;
+        }
+        nav a:hover, nav a.active {
+            color: var(--primary);
+            border-bottom-color: var(--primary);
+        }
+
+        /* --- CONTENEDOR --- */
+        .container { max-width: 1000px; margin: 2rem auto; padding: 0 1rem; }
+
+        section {
+            background: white;
+            border-radius: 12px;
+            padding: 2.5rem;
+            margin-bottom: 2.5rem;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.02);
+            scroll-margin-top: 80px;
+        }
+
+        h2 { color: var(--secondary); border-left: 5px solid var(--primary); padding-left: 1rem; margin: 0 0 1.5rem 0; }
+        h3 { color: var(--primary); margin-top: 0; }
+
+        /* --- SIMULADOR DE ESPECTRO (CSS GRÁFICO) --- */
+        .spectrum-analyzer {
+            background: #0f172a;
+            border-radius: 8px;
+            padding: 20px;
+            position: relative;
+            height: 250px;
+            border: 2px solid #334155;
+            overflow: hidden;
+            display: flex;
+            align-items: flex-end;
+            gap: 5px;
+            justify-content: center;
+        }
+
+        /* Rejilla de fondo */
+        .grid-line {
+            position: absolute;
+            background: rgba(255,255,255,0.1);
+        }
+        .grid-h { width: 100%; height: 1px; }
+        .grid-v { height: 100%; width: 1px; top: 0; }
+
+        /* Barras de señal */
+        .signal-bar {
+            width: 20px;
+            background: var(--success);
+            border-top: 3px solid #4ade80;
+            transition: height 0.2s ease, background 0.3s;
+            position: relative;
+            z-index: 2;
+            box-shadow: 0 0 10px rgba(74, 222, 128, 0.5);
+        }
+
+        /* Barras de intermodulación (Distorsión) */
+        .intermod-bar {
+            width: 10px;
+            background: var(--accent);
+            height: 0%; /* Inicialmente invisibles */
+            transition: height 0.3s ease;
+            z-index: 1;
+            opacity: 0.8;
+        }
+
+        /* Piso de Ruido */
+        .noise-floor {
+            position: absolute;
+            bottom: 0; left: 0; right: 0;
+            background: linear-gradient(to top, rgba(148, 163, 184, 0.3), transparent);
+            height: 20px;
+            transition: height 0.3s;
+            z-index: 0;
+        }
+
+        /* --- CONTROLES DEL SIMULADOR --- */
+        .control-deck {
+            background: #e2e8f0;
+            padding: 1.5rem;
+            border-radius: 0 0 12px 12px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+        }
+
+        input[type=range] {
+            width: 80%;
+            height: 8px;
+            background: #cbd5e1;
+            border-radius: 5px;
+            outline: none;
+            appearance: none;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            appearance: none;
+            width: 20px; height: 20px;
+            background: var(--primary);
+            border-radius: 50%;
+            cursor: pointer;
+        }
+
+        .readout {
+            font-family: 'Courier New', monospace;
+            font-weight: bold;
+            background: white;
+            padding: 5px 10px;
+            border-radius: 4px;
+            border: 1px solid #94a3b8;
+        }
+
+        /* --- MARGEN DINÁMICO (VISUAL) --- */
+        .dynamic-range-viz {
+            height: 60px;
+            background: linear-gradient(90deg, 
+                var(--noise) 0%, 
+                var(--noise) 15%, 
+                var(--success) 15%, 
+                var(--success) 85%, 
+                var(--accent) 85%, 
+                var(--accent) 100%);
+            border-radius: 30px;
+            position: relative;
+            margin: 2rem 0;
+        }
+
+        .range-label {
+            position: absolute;
+            top: 70px;
+            font-size: 0.8rem;
+            font-weight: bold;
+            transform: translateX(-50%);
+        }
+
+        .marker {
+            position: absolute;
+            top: -10px;
+            width: 4px;
+            height: 80px;
+            background: black;
+            left: 50%; /* Dinámico */
+            transition: left 0.2s;
+        }
+
+        /* --- TARJETAS --- */
+        .card-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 1.5rem;
+        }
+        .info-card {
+            padding: 1.5rem;
+            background: #f1f5f9;
+            border-radius: 8px;
+            border-left: 4px solid var(--primary);
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .spectrum-analyzer { height: 200px; }
+            .signal-bar { width: 10px; }
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1><i class="fa-solid fa-wave-square"></i> Sistemas SCM</h1>
+        <p>Capítulo 4: Subcarrier Multiplexing (Analógico)</p>
+    </header>
+
+    <nav>
+        <a href="#intro">Introducción</a>
+        <a href="#distorsion">Distorsión No Lineal</a>
+        <a href="#chirp">Efecto CHIRP</a>
+        <a href="#margen">Margen Dinámico</a>
+    </nav>
+
+    <div class="container">
+
+        <!-- 4.1 INTRODUCCIÓN -->
+        <section id="intro">
+            <h2>4.1 Introducción a SCM</h2>
+            <p>A diferencia de ETDM (que combina bits digitales en el tiempo), los sistemas <strong>SCM (Multiplexación por Subportadoras)</strong> funcionan como una radio. Se asignan diferentes frecuencias eléctricas (RF) a cada canal de información, y luego todas juntas modulan la intensidad del láser.</p>
+            
+            <div class="card-grid">
+                <div class="info-card">
+                    <h3><i class="fa-solid fa-satellite-dish"></i> Analogía</h3>
+                    <p>Es como tener muchas estaciones de radio FM viajando juntas por el mismo cable de fibra óptica en lugar del aire. Cada estación es una "subportadora".</p>
+                </div>
+                <div class="info-card">
+                    <h3><i class="fa-solid fa-tv"></i> Aplicación Real</h3>
+                    <p>Se usa masivamente en redes <strong>HFC (TV por Cable)</strong> y redes PON analógicas. Permite enviar Video Analógico, Digital e Internet en la misma fibra.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- 4.2 DISTORSIÓN NO LINEAL (SIMULADOR) -->
+        <section id="distorsion">
+            <h2>4.2 Distorsión No Lineal y Espectro</h2>
+            <p>El mayor enemigo de SCM es la <strong>No Linealidad</strong>. Si inyectamos demasiada potencia al láser, la señal se deforma y aparecen "frecuencias fantasma" (Productos de Intermodulación) que interfieren con los canales reales.</p>
+            
+            <div class="info-card" style="margin-bottom: 1rem; background: #e0e7ff; border-left-color: var(--primary);">
+                <p><strong>Instrucciones:</strong> Mueve el deslizador de <em>Índice de Modulación (m)</em>. Observa qué pasa si es muy bajo (Ruido) o muy alto (Distorsión).</p>
+            </div>
+
+            <!-- SIMULADOR VISUAL -->
+            <div class="spectrum-analyzer" id="spectrum">
+                <!-- Rejilla -->
+                <div class="grid-line grid-h" style="top: 25%"></div>
+                <div class="grid-line grid-h" style="top: 50%"></div>
+                <div class="grid-line grid-h" style="top: 75%"></div>
+
+                <!-- Piso de Ruido -->
+                <div class="noise-floor" id="noiseFloor"></div>
+
+                <!-- Canales (Barras) y Productos de Intermodulación -->
+                <div class="signal-bar" id="ch1"></div>
+                <div class="intermod-bar" id="im1"></div>
+                <div class="signal-bar" id="ch2"></div>
+                <div class="intermod-bar" id="im2"></div>
+                <div class="signal-bar" id="ch3"></div>
+                <div class="intermod-bar" id="im3"></div>
+                <div class="signal-bar" id="ch4"></div>
+                <div class="intermod-bar" id="im4"></div>
+                <div class="signal-bar" id="ch5"></div>
+            </div>
+
+            <div class="control-deck">
+                <label for="modulationRange">Índice de Modulación (Potencia por Canal)</label>
+                <input type="range" id="modulationRange" min="0" max="100" value="50" oninput="updateSpectrum()">
+                <div class="readout" id="statusText">Estado: Óptimo</div>
+            </div>
+
+            <div class="card-grid" style="margin-top: 2rem;">
+                <div class="info-card">
+                    <h3>CSO (Composite Second Order)</h3>
+                    <p>Distorsión de segundo orden. Aparece sumando o restando frecuencias (f1 ± f2). Se ve en los bordes de banda.</p>
+                </div>
+                <div class="info-card">
+                    <h3>CTB (Composite Triple Beat)</h3>
+                    <p>Distorsión de tercer orden (f1 ± f2 ± f3). Es la más peligrosa porque cae justo encima de los canales centrales.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- 4.5 EFECTO CHIRP -->
+        <section id="chirp">
+            <h2>4.5 Influencia del CHIRP</h2>
+            <p>Cuando modulamos directamente la corriente de un láser semiconductor para codificar datos, no solo cambia la intensidad de la luz (AM), sino que indeseadamente también cambia ligeramente su frecuencia (FM).</p>
+            <p>Este fenómeno se llama <strong>Chirp</strong>.</p>
+
+            <div style="background: #fff3cd; padding: 1rem; border-radius: 8px; border: 1px solid #fbbf24; display: flex; align-items: center; gap: 15px;">
+                <i class="fa-solid fa-triangle-exclamation" style="font-size: 2rem; color: #d97706;"></i>
+                <div>
+                    <strong>¿Por qué es malo?</strong><br>
+                    El Chirp ensancha el espectro del láser. Al viajar por la fibra, esto interactúa con la dispersión cromática y deforma la señal rápidamente, limitando la distancia.
+                </div>
+            </div>
+        </section>
+
+        <!-- 4.7 MARGEN DINÁMICO -->
+        <section id="margen">
+            <h2>4.7 Margen Dinámico</h2>
+            <p>En diseño SCM, vivimos buscando un equilibrio. El <strong>Margen Dinámico</strong> es la zona segura entre el ruido y la distorsión.</p>
+
+            <div class="dynamic-range-viz">
+                <div class="marker" id="rangeMarker"></div>
+                <span class="range-label" style="left: 7%; color: var(--noise);">RUIDO (CNR Bajo)</span>
+                <span class="range-label" style="left: 50%; color: var(--success);">MARGEN DINÁMICO (Zona Segura)</span>
+                <span class="range-label" style="left: 92%; color: var(--accent);">DISTORSIÓN (Clipping)</span>
+            </div>
+
+            <p style="text-align: center; font-style: italic;">Mueve el deslizador de arriba para ver cómo se mueve el punto de operación en esta gráfica.</p>
+
+            <h3>4.3 Penalización de Potencia</h3>
+            <p>Si usamos modulación externa para evitar el Chirp, podemos sufrir penalización por la supresión de la portadora. Es crucial mantener la relación portadora-ruido (CNR) alta, típicamente > 50 dB para video analógico.</p>
+        </section>
+
+    </div>
+
+    <footer style="background: var(--secondary); color: white; text-align: center; padding: 2rem;">
+        <p>Sistemas de Comunicaciones Ópticas | Capítulo 4</p>
+        <p style="font-size: 0.8rem; opacity: 0.6;">Ingeniería en Redes y Telecomunicaciones</p>
+    </footer>
+
+    <script>
+        function updateSpectrum() {
+            const val = parseInt(document.getElementById('modulationRange').value);
+            const statusText = document.getElementById('statusText');
+            const noiseFloor = document.getElementById('noiseFloor');
+            const marker = document.getElementById('rangeMarker');
+
+            // Elementos visuales
+            const signals = document.querySelectorAll('.signal-bar');
+            const intermods = document.querySelectorAll('.intermod-bar');
+
+            // Actualizar marcador de Margen Dinámico
+            marker.style.left = val + "%";
+
+            // Lógica de Simulación
+            if (val < 20) {
+                // ZONA DE RUIDO
+                statusText.innerHTML = "⚠️ Señal muy débil (Alto Ruido)";
+                statusText.style.color = "#64748b";
+                
+                // Ruido alto, señales bajas
+                noiseFloor.style.height = (50 - val) + "px"; 
+                signals.forEach(s => {
+                    s.style.height = (val * 1.5) + "px";
+                    s.style.background = "#94a3b8"; // Grisáceo
+                });
+                intermods.forEach(i => i.style.height = "0px");
+
+            } else if (val >= 20 && val <= 80) {
+                // ZONA ÓPTIMA (MARGEN DINÁMICO)
+                statusText.innerHTML = "✅ Operación Óptima (Señal Limpia)";
+                statusText.style.color = "#10b981";
+                
+                noiseFloor.style.height = "10px";
+                signals.forEach(s => {
+                    s.style.height = (val * 2) + "px";
+                    s.style.background = "#10b981"; // Verde
+                    s.style.boxShadow = "0 0 10px rgba(74, 222, 128, 0.5)";
+                });
+                // Sin distorsión
+                intermods.forEach(i => i.style.height = "0px");
+
+            } else {
+                // ZONA DE DISTORSIÓN (CLIPPING)
+                statusText.innerHTML = "❌ Saturación (CSO/CTB Activos)";
+                statusText.style.color = "#ef4444";
+
+                noiseFloor.style.height = "10px";
+                signals.forEach(s => {
+                    s.style.height = "220px"; // Tope
+                    s.style.background = "#ef4444"; // Rojo alarma
+                    s.style.boxShadow = "0 0 15px rgba(239, 68, 68, 0.8)";
+                });
+
+                // Aparecen los productos de intermodulación
+                let distortionLevel = (val - 80) * 5;
+                intermods.forEach(i => {
+                    i.style.height = distortionLevel + "px";
+                });
+            }
+        }
+
+        // Inicializar
+        updateSpectrum();
+    </script>
+
+</body>
+</html>
